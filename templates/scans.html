@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="glass p-4 rounded">
+    <h2 class="brand mb-3">Scans</h2>
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead><tr class="text-left"><th class="py-2">ID</th><th>Target</th><th>Type</th><th>Status</th><th>Progress</th><th>Actions</th></tr></thead>
+            <tbody>
+            {% for s in scans %}
+                <tr class="border-t border-slate-800">
+                    <td class="py-2">{{ s.id }}</td>
+                    <td>{{ targets[s.target_id].name }}</td>
+                    <td>{{ s.scan_type }}</td>
+                    <td>{{ s.status }}</td>
+                    <td><div id="p{{ s.id }}">{{ s.progress }}%</div></td>
+                    <td class="space-x-2">
+                        <a class="px-2 py-1 border rounded hover-glow" href="{{ url_for('report', scan_id=s.id, format='pdf') }}">PDF</a>
+                        <a class="px-2 py-1 border rounded hover-glow" href="{{ url_for('report', scan_id=s.id, format='html') }}">HTML</a>
+                        <a class="px-2 py-1 border rounded hover-glow" href="{{ url_for('report', scan_id=s.id, format='csv') }}">CSV</a>
+                        {% if s.status in ['queued','running'] %}
+                        <form method="post" action="{{ url_for('scan_cancel', scan_id=s.id) }}" class="inline"><button class="px-2 py-1 border rounded hover-glow">Cancel</button></form>
+                        {% endif %}
+                        <button class="px-2 py-1 border rounded hover-glow" onclick="openLog({{ s.id }})">Log</button>
+                    </td>
+                </tr>
+                <tr id="log{{ s.id }}" class="hidden"><td colspan="6"><pre class="p-3 bg-black/40 rounded overflow-x-auto" id="logc{{ s.id }}"></pre></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+<script>
+    function poll() {
+        document.querySelectorAll('[id^=p]').forEach(async el => {
+            const id = el.id.substring(1);
+            const r = await fetch(`/scan_status/${id}`);
+            if (r.ok) {
+                const j = await r.json();
+                el.textContent = `${j.progress}%`;
+            }
+        });
+        setTimeout(poll, 1500);
+    }
+    poll();
+    async function openLog(id){
+        const row = document.getElementById(`log${id}`);
+        row.classList.toggle('hidden');
+        if (!row.classList.contains('hidden')) {
+            const r = await fetch(`/scan_log/${id}`);
+            const j = await r.json();
+            document.getElementById(`logc${id}`).textContent = j.log;
+        }
+    }
+</script>
+{% endblock %}
+
+
